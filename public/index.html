@@ -13,9 +13,12 @@
     <label>كلمة مرور الإدارة
       <input id="loginPassword" type="password" autocomplete="current-password" placeholder="أدخل كلمة المرور">
     </label>
+    <label id="confirmPasswordWrap" class="hidden">تأكيد كلمة المرور
+      <input id="confirmPassword" type="password" autocomplete="new-password" placeholder="أعد كتابة كلمة المرور">
+    </label>
     <button id="loginBtn" class="btn primary wide">دخول</button>
     <p id="loginError" class="error"></p>
-    <p class="muted small">كلمة المرور تُضبط من متغير البيئة ADMIN_PASSWORD على الخادم، ولا تُكتب داخل ملفات البرنامج.</p>
+    <p class="muted small">أول مرة تفتح البرنامج هتختار كلمة مرور الإدارة بنفسك.</p>
   </section>
 </div>
 

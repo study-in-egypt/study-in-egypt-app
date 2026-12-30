@@ -707,14 +707,20 @@ async function init(){
     const me=await api('/api/me');
     if(me.authed) return showApp();
     $('#loginView').classList.remove('hidden');
-    if(!me.passwordConfigured) $('#loginError').textContent='كلمة مرور الإدارة غير مضبوطة على الخادم بعد.';
+    if(me.setupRequired){
+      $('#confirmPasswordWrap').classList.remove('hidden');
+      $('#loginBtn').textContent='إنشاء كلمة المرور والدخول';
+      $('#loginPassword').autocomplete='new-password';
+      $('#loginError').textContent='أول مرة: اختر كلمة مرور الإدارة واكتبها مرتين.';
+    }
   }catch(_){ $('#loginView').classList.remove('hidden'); }
 }
 $('#loginBtn').addEventListener('click', async()=>{
   $('#loginError').textContent='';
   try{
-    await api('/api/login',{method:'POST',body:JSON.stringify({password:$('#loginPassword').value})});
-    $('#loginPassword').value='';
+    const setup=!$('#confirmPasswordWrap').classList.contains('hidden');
+    await api(setup?'/api/setup-password':'/api/login',{method:'POST',body:JSON.stringify({password:$('#loginPassword').value,confirmPassword:$('#confirmPassword').value})});
+    $('#loginPassword').value=''; $('#confirmPassword').value='';
     await showApp();
   }catch(e){ $('#loginError').textContent=e.message; }
 });
