@@ -616,7 +616,7 @@ function renderGuide(){
     <h2>دليل استخدام study in egypt</h2>
     <h3>1. تسجيل الدخول</h3><p>ادخل بكلمة مرور الإدارة المضبوطة على الخادم. لا تشاركها مع غير المخولين، وغيّرها من إعدادات الاستضافة عند الحاجة.</p>
     <h3>2. طلاب القبولات</h3><p>أضف الطالب ودولته من الخليج أو الشام أو السودان أو غيرها، والتخصص ونوع الجامعة حكومية أو خاصة أو أهلية، والمرحلة ومسؤول المتابعة وموعدها. اكتب المستندات سطرًا سطرًا وضع [x] قبل المكتمل لحساب التقدم. سجّل موافقة التواصل بدقة، ولا تراسل من لم يوافق أو ألغى الاشتراك.</p>
-    <h3>3. جهات الاتصال والشرائح</h3><p>أضف العملاء المحتملين الذين سجّلوا اهتمامهم أو وافقوا على التواصل، وصنّفهم بالشريحة والوسوم والمصدر لتسهيل الاستهداف المشروع.</p>
+    <h3>3. جهات الاتصال والشرائح</h3><p>ارفع الأرقام من شيت XLSX أو CSV أو TXT أو الصقها، وعلّم على الموافقة فقط إذا سجّل أصحابها اهتمامهم أو وافقوا على التواصل. يمنع البرنامج التكرار، والأرقام غير المؤكدة الموافقة لا تدخل الرسائل الجماعية.</p>
     <h3>4. الرسائل الفردية والجماعية اليدوية</h3><p>في مركز الرسائل أدخل رقم الإرسال بنفسك في كل مرة أو اختر رقمًا محفوظًا، ويمكنك تغييره وحذفه. اختر الجمهور الموافق والقالب والفاصل الزمني بين الرسائل. الحملة الواحدة حتى 300 مستلم. افتح محادثة واتساب لكل مستلم واضغط إرسال بنفسك، ثم علّم الحالة: تم أو رد أو تخطي أو ألغى الاشتراك. من يلغي الاشتراك يُستبعد نهائيًا.</p>
     <div class="notice">لا يوجد ضمان بعدم تقييد الرقم من أي منصة. قلّل الخطر بالموافقة المسجلة، والنص الواضح، والفاصل الزمني المنضبط، وعدم تكرار الرسائل، واحترام إلغاء الاشتراك فورًا. تغيير الرقم لا يلغي قواعد المنصة.</div>
     <h3>5. القوالب</h3><p>عدّل أي قالب أو انسخه أو احذفه أو عاينه. المتغيرات المتاحة: {name} و{country} و{specialization} و{university} و{office}. أضف طريقة إلغاء واضحة في الرسائل التسويقية.</p>
@@ -629,12 +629,115 @@ function renderGuide(){
 }
 function renderContactsExtra(){
   const segments=countBy(data.contacts,'segment');
-  return `<div class="grid three" style="margin-bottom:16px">
+  return `<section class="card" style="margin-bottom:16px">
+    <h2>رفع أرقام من شيت</h2>
+    <p class="muted">ارفع ملف Excel بصيغة XLSX أو CSV أو TXT، أو الصق الأرقام. يقبل الشيت عمود الاسم وعمود رقم الهاتف بأي ترتيب، ويمنع تكرار الأرقام الموجودة.</p>
+    <div class="form-grid">
+      <label>ملف الشيت<input id="numbersFile" type="file" accept=".xlsx,.csv,.txt"></label>
+      <label>الشريحة<input id="importSegment" value="عملاء محتملون"></label>
+      <label>الدولة<select id="importCountry"><option value="">غير محددة</option>${options(COUNTRIES)}</select></label>
+      <label>المصدر<input id="importSource" value="رفع شيت أرقام"></label>
+    </div>
+    <label>أو الصق الأرقام هنا (رقم في كل سطر، ويمكن كتابة الاسم قبل الرقم)<textarea id="numbersPaste" placeholder="أحمد 9665xxxxxxxx&#10;2010xxxxxxxx"></textarea></label>
+    <label class="check"><input type="checkbox" id="importConsent"> الأرقام دي سجلت اهتمامها أو وافقت على التواصل من المكتب</label>
+    <div class="actions"><button class="btn primary" id="importNumbersBtn">رفع الأرقام</button><span id="importNumbersStatus" class="muted"></span></div>
+    <p class="muted small">لو ما علمتش على الموافقة، الأرقام هتتسجل «لم يوافق بعد» ومش هتدخل الرسائل الجماعية.</p>
+  </section>
+  <div class="grid three" style="margin-bottom:16px">
     <div class="card"><div class="muted">جهات اتصال</div><div class="stat">${data.contacts.length}</div></div>
     <div class="card"><div class="muted">موافقون</div><div class="stat">${data.contacts.filter(c=>c.consent==='وافق على التواصل').length}</div></div>
     <div class="card"><h3>الشرائح</h3>${segments.length?segments.map(([k,v])=>`<span class="badge" style="margin:3px">${esc(k)}: ${v}</span>`).join(''):'<span class="muted">لا شرائح بعد</span>'}</div>
   </div>`;
 }
+
+function phoneFromText(text){
+  const matches=String(text||'').match(/\+?\d[\d\s\-()]{6,}\d/g)||[];
+  for(const m of matches){const d=m.replace(/\D/g,''); if(d.length>=8&&d.length<=15) return (m.trim().startsWith('+')?'+':'')+d;}
+  return '';
+}
+function rowsFromText(text){
+  return String(text||'').split(/\r?\n/).map(line=>{
+    const cells=line.split(/[,;\t]/).map(x=>x.trim()).filter(Boolean);
+    let phone=''; let name=''; let email='';
+    for(const cell of cells){
+      if(!phone) phone=phoneFromText(cell);
+      if(!email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cell)) email=cell;
+    }
+    name=cells.find(c=>c!==phone && !phoneFromText(c) && !c.includes('@') && !/^(name|phone|mobile|الاسم|الهاتف|رقم|الجوال)$/i.test(c))||'';
+    return phone?{name,phone,email}:null;
+  }).filter(Boolean);
+}
+async function unzipEntries(buffer){
+  const view=new DataView(buffer); let eocd=-1;
+  for(let i=buffer.byteLength-22;i>=Math.max(0,buffer.byteLength-65557);i--){if(view.getUint32(i,true)===0x06054b50){eocd=i;break;}}
+  if(eocd<0) throw new Error('ملف XLSX غير صالح');
+  const count=view.getUint16(eocd+10,true); let off=view.getUint32(eocd+16,true); const entries={};
+  const dec=new TextDecoder();
+  for(let n=0;n<count;n++){
+    if(view.getUint32(off,true)!==0x02014b50) break;
+    const method=view.getUint16(off+10,true), size=view.getUint32(off+20,true), nameLen=view.getUint16(off+28,true), extraLen=view.getUint16(off+30,true), commentLen=view.getUint16(off+32,true), localOff=view.getUint32(off+42,true);
+    const name=dec.decode(new Uint8Array(buffer,off+46,nameLen));
+    const localNameLen=view.getUint16(localOff+26,true), localExtraLen=view.getUint16(localOff+28,true);
+    const start=localOff+30+localNameLen+localExtraLen;
+    entries[name]={method,data:new Uint8Array(buffer,start,size)};
+    off+=46+nameLen+extraLen+commentLen;
+  }
+  async function text(name){
+    const e=entries[name]; if(!e) return '';
+    if(e.method===0) return dec.decode(e.data);
+    if(e.method!==8) throw new Error('طريقة ضغط XLSX غير مدعومة');
+    const stream=new Blob([e.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return await new Response(stream).text();
+  }
+  return {entries,text};
+}
+async function rowsFromXlsx(file){
+  const zip=await unzipEntries(await file.arrayBuffer());
+  const sharedXml=await zip.text('xl/sharedStrings.xml');
+  const shared=[];
+  if(sharedXml){
+    const doc=new DOMParser().parseFromString(sharedXml,'application/xml');
+    doc.querySelectorAll('si').forEach(si=>shared.push(Array.from(si.querySelectorAll('t')).map(t=>t.textContent).join('')));
+  }
+  const sheetName=Object.keys(zip.entries).find(n=>/^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+  if(!sheetName) throw new Error('لا توجد ورقة بيانات في الملف');
+  const doc=new DOMParser().parseFromString(await zip.text(sheetName),'application/xml');
+  const lines=[];
+  doc.querySelectorAll('sheetData row').forEach(row=>{
+    const cells=[];
+    row.querySelectorAll('c').forEach(c=>{
+      const type=c.getAttribute('t'); const v=c.querySelector('v')?.textContent||''; const inline=Array.from(c.querySelectorAll('is t')).map(t=>t.textContent).join('');
+      cells.push(type==='s'?shared[Number(v)]||'':inline||v);
+    });
+    if(cells.some(Boolean)) lines.push(cells.join(','));
+  });
+  return rowsFromText(lines.join('\n'));
+}
+function bindContactsImport(){
+  const btn=$('#importNumbersBtn'); if(!btn) return;
+  btn.onclick=async()=>{
+    const status=$('#importNumbersStatus'); btn.disabled=true; status.textContent='جاري قراءة الشيت...';
+    try{
+      let rows=[];
+      const file=$('#numbersFile').files[0];
+      if(file){
+        if(/\.xlsx$/i.test(file.name)) rows=await rowsFromXlsx(file);
+        else rows=rowsFromText(await file.text());
+      }
+      rows=rows.concat(rowsFromText($('#numbersPaste').value));
+      if(!rows.length) throw new Error('ما لقيناش أرقام صالحة في الشيت');
+      status.textContent='تم العثور على '+rows.length+' رقم، جاري الرفع...';
+      const r=await api('/api/import-contacts',{method:'POST',body:JSON.stringify({
+        rows, consentConfirmed:$('#importConsent').checked, segment:$('#importSegment').value,
+        country:$('#importCountry').value, source:$('#importSource').value
+      })});
+      await loadData(); render();
+      toast('تم رفع الأرقام: أضيف '+r.added+'، مكرر '+r.duplicates+'، غير صالح '+r.invalid);
+    }catch(e){status.textContent=e.message; toast(e.message);}
+    finally{btn.disabled=false;}
+  };
+}
+
 function render(){
   const nav=NAV.find(n=>n[0]===section)||NAV[0];
   $('#pageTitle').textContent=nav[1]; $('#pageSubtitle').textContent=nav[2];
@@ -655,6 +758,7 @@ function render(){
   }
   $('#content').innerHTML=html;
   bindActions();
+  if(section==='contacts') bindContactsImport();
   if(section==='messages') bindMessages();
   if(section==='settings') bindSettings();
 }
