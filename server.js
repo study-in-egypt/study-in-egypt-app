@@ -223,6 +223,32 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { ok: true });
       }
 
+      if (pathname === '/api/import-contacts' && req.method === 'POST') {
+        const body = await readBody(req);
+        const rows = Array.isArray(body.rows) ? body.rows.slice(0, 5000) : [];
+        const consent = body.consentConfirmed ? 'وافق على التواصل' : 'لم يوافق بعد';
+        const existing = new Set([...data.contacts, ...data.students].map(i => String(i.phone || '').replace(/\D/g, '')).filter(Boolean));
+        let added = 0, duplicates = 0, invalid = 0;
+        for (const row of rows) {
+          const phone = String(row.phone || '').replace(/[^\d+]/g, '');
+          const digits = phone.replace(/\D/g, '');
+          if (digits.length < 8 || digits.length > 15) { invalid++; continue; }
+          if (existing.has(digits)) { duplicates++; continue; }
+          existing.add(digits);
+          data.contacts.unshift({
+            id: id(), name: String(row.name || '').trim() || ('عميل ' + digits.slice(-4)), phone,
+            email: String(row.email || '').trim(), country: String(body.country || '').trim(),
+            segment: String(body.segment || 'عملاء محتملون').trim(), tags: String(body.tags || '').trim(),
+            source: String(body.source || 'رفع شيت أرقام').trim(), consent,
+            notes: 'تم الاستيراد من شيت أرقام', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+          });
+          added++;
+        }
+        logActivity(data, 'تم رفع شيت أرقام: أضيف ' + added + '، مكرر ' + duplicates + '، غير صالح ' + invalid);
+        writeData(data);
+        return send(res, 200, { ok: true, added, duplicates, invalid, total: rows.length });
+      }
+
       const match = pathname.match(/^\/api\/collections\/([A-Za-z]+)(?:\/([A-Za-z0-9_-]+))?$/);
       if (match) {
         const collection = match[1]; const itemId = match[2];
