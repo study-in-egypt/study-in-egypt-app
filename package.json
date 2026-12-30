@@ -1,0 +1,1 @@
+{"description":"برنامج إدارة مكتب قبولات جامعية","engines":{"node":">=18"},"main":"server.js","name":"study-in-egypt-app","private":true,"scripts":{"check":"node --check server.js && node --check public/app.js","start":"node server.js"},"version":"1.0.0"}
