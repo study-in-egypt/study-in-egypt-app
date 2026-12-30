@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<title>study in egypt</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div id="loginView" class="login-wrap hidden">
+  <section class="login-card">
+    <div class="brand-mark">S</div>
+    <h1>study in egypt</h1>
+    <p>برنامج إدارة مكتب القبولات الجامعية</p>
+    <label>كلمة مرور الإدارة
+      <input id="loginPassword" type="password" autocomplete="current-password" placeholder="أدخل كلمة المرور">
+    </label>
+    <button id="loginBtn" class="btn primary wide">دخول</button>
+    <p id="loginError" class="error"></p>
+    <p class="muted small">كلمة المرور تُضبط من متغير البيئة ADMIN_PASSWORD على الخادم، ولا تُكتب داخل ملفات البرنامج.</p>
+  </section>
+</div>
+
+<div id="appView" class="layout hidden">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">S</div>
+      <div><strong>study in egypt</strong><span>مكتب قبولات جامعية</span></div>
+    </div>
+    <nav id="mainNav"></nav>
+    <button id="logoutBtn" class="btn ghost wide">تسجيل الخروج</button>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="pageTitle">لوحة القيادة</h1>
+        <p id="pageSubtitle">نظرة سريعة على شغل المكتب اليوم</p>
+      </div>
+      <div class="top-actions">
+        <input id="globalSearch" type="search" placeholder="بحث سريع في الطلاب وجهات الاتصال">
+        <button id="backupBtn" class="btn">نسخة احتياطية</button>
+      </div>
+    </header>
+    <section id="content"></section>
+  </main>
+</div>
+
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="modalTitle"></h2>
+      <button id="modalClose" class="icon-btn" aria-label="إغلاق">×</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+<div id="toast" class="toast hidden"></div>
+<script src="/app.js"></script>
+</body>
+</html>
