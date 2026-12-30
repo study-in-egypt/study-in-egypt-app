@@ -9,6 +9,7 @@ const PORT = Number(process.env.PORT || 3000);
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
+const AUTH_FILE = path.join(DATA_DIR, 'auth.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const sessions = new Map();
 const COLLECTIONS = ['students','contacts','templates','groups','services','serviceOrders','platforms','content','team','payments','invoices','commissions','campaigns','senderNumbers','tasks','appointments'];
@@ -109,8 +110,20 @@ function parseCookies(req) {
   });
   return out;
 }
+function readAuth() {
+  try { return JSON.parse(fs.readFileSync(AUTH_FILE, 'utf8')); } catch (_) { return null; }
+}
+function passwordConfigured() { return Boolean(ADMIN_PASSWORD || readAuth()?.hash); }
+function setupRequired() { return !ADMIN_PASSWORD && !readAuth()?.hash; }
+function hashPassword(password, salt) { return crypto.scryptSync(String(password), salt, 64).toString('hex'); }
+function verifyPassword(password) {
+  if (ADMIN_PASSWORD) return safeEqual(password || '', ADMIN_PASSWORD);
+  const auth = readAuth();
+  if (!auth?.salt || !auth?.hash) return false;
+  return safeEqual(hashPassword(password || '', auth.salt), auth.hash);
+}
 function isAuthed(req) {
-  if (!ADMIN_PASSWORD) return false;
+  if (!passwordConfigured()) return false;
   const token = parseCookies(req).session;
   const session = token && sessions.get(token);
   if (!session) return false;
@@ -142,10 +155,24 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/health') return send(res, 200, { ok: true, service: 'study-in-egypt' });
 
-    if (pathname === '/api/login' && req.method === 'POST') {
-      if (!ADMIN_PASSWORD) return send(res, 503, { error: 'ADMIN_PASSWORD غير مضبوطة على الخادم' });
+    if (pathname === '/api/setup-password' && req.method === 'POST') {
+      if (!setupRequired()) return send(res, 409, { error: 'كلمة المرور مضبوطة بالفعل' });
       const body = await readBody(req);
-      if (!safeEqual(body.password || '', ADMIN_PASSWORD)) return send(res, 401, { error: 'كلمة المرور غير صحيحة' });
+      const password = String(body.password || '');
+      if (password.length < 8) return send(res, 400, { error: 'اختر كلمة مرور من 8 أحرف على الأقل' });
+      if (password !== String(body.confirmPassword || '')) return send(res, 400, { error: 'كلمتا المرور غير متطابقتين' });
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      const salt = crypto.randomBytes(16).toString('hex');
+      fs.writeFileSync(AUTH_FILE, JSON.stringify({ salt, hash: hashPassword(password, salt), createdAt: new Date().toISOString() }, null, 2), { mode: 0o600 });
+      const token = crypto.randomBytes(32).toString('hex');
+      sessions.set(token, { expires: Date.now() + 7 * 24 * 60 * 60 * 1000 });
+      res.setHeader('Set-Cookie', 'session=' + token + '; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800' + (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''));
+      return send(res, 200, { ok: true });
+    }
+    if (pathname === '/api/login' && req.method === 'POST') {
+      if (!passwordConfigured()) return send(res, 503, { error: 'يلزم إنشاء كلمة مرور الإدارة أولًا' });
+      const body = await readBody(req);
+      if (!verifyPassword(body.password || '')) return send(res, 401, { error: 'كلمة المرور غير صحيحة' });
       const token = crypto.randomBytes(32).toString('hex');
       sessions.set(token, { expires: Date.now() + 7 * 24 * 60 * 60 * 1000 });
       res.setHeader('Set-Cookie', 'session=' + token + '; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800' + (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''));
@@ -157,7 +184,7 @@ const server = http.createServer(async (req, res) => {
       res.setHeader('Set-Cookie', 'session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0');
       return send(res, 200, { ok: true });
     }
-    if (pathname === '/api/me') return send(res, 200, { authed: isAuthed(req), passwordConfigured: Boolean(ADMIN_PASSWORD) });
+    if (pathname === '/api/me') return send(res, 200, { authed: isAuthed(req), passwordConfigured: passwordConfigured(), setupRequired: setupRequired() });
 
     if (pathname.startsWith('/api/')) {
       if (!isAuthed(req)) return send(res, 401, { error: 'يلزم تسجيل الدخول' });
@@ -242,5 +269,5 @@ const server = http.createServer(async (req, res) => {
 ensureData();
 server.listen(PORT, '0.0.0.0', () => {
   console.log('study in egypt listening on port ' + PORT);
-  if (!ADMIN_PASSWORD) console.warn('ADMIN_PASSWORD is not set; login is disabled until it is configured.');
+  if (setupRequired()) console.warn('Admin password setup is required on first visit.');
 });
