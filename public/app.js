@@ -265,7 +265,16 @@ function renderDashboard(){
   const revenue = data.payments.filter(p=>p.status==='مدفوع'||p.status==='جزئي').reduce((s,p)=>s+Number(p.amount||0),0);
   const goal = Number(data.settings.monthlyGoal||0);
   const goalPct = goal ? Math.min(100,Math.round(data.students.length/goal*100)) : 0;
-  return `<div class="grid cards">
+  return `<section class="card" style="margin-bottom:16px">
+    <h2>ابدأ من هنا</h2>
+    <div class="grid three">
+      <button class="btn primary" data-go="contacts" style="font-size:18px;padding:18px">1. رفع شيت أرقام</button>
+      <button class="btn primary" data-go="messages" style="font-size:18px;padding:18px">2. إرسال فردي</button>
+      <button class="btn primary" data-go="messages" style="font-size:18px;padding:18px">3. إرسال جماعي</button>
+    </div>
+    <p class="muted">ارفع الأرقام أولًا، بعدين ابعت فردي من أول مركز الرسائل أو جهّز حملة جماعية تحته.</p>
+  </section>
+  <div class="grid cards">
     <div class="card"><div class="muted">طلاب القبولات</div><div class="stat">${data.students.length}</div><span class="badge">هدف ${goal} (${goalPct}%)</span></div>
     <div class="card"><div class="muted">موافقون على التواصل</div><div class="stat">${consented}</div><span class="muted small">طلاب وجهات اتصال</span></div>
     <div class="card"><div class="muted">متابعات مستحقة</div><div class="stat">${followToday.length}</div><span class="muted small">اليوم أو متأخرة</span></div>
@@ -804,6 +813,7 @@ const TITLE_MAP = {
   payments:'دفعة',invoices:'فاتورة',commissions:'عمولة'
 };
 function bindActions(){
+  $$('[data-go]').forEach(b=>b.onclick=()=>{section=b.dataset.go;render();window.scrollTo(0,0);});
   $$('[data-add]').forEach(b=>b.onclick=()=>openForm(b.dataset.add,TITLE_MAP[b.dataset.add]||'عنصر',FIELD_MAP[b.dataset.add]));
   $$('[data-edit]').forEach(b=>b.onclick=()=>{
     const [collection,id]=b.dataset.edit.split(':');
