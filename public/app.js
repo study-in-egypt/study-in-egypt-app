@@ -9,6 +9,7 @@ let queueIndex = 0;
 let countdownTimer = null;
 let countdownLeft = 0;
 let campaignStartedAt = null;
+let activeInterval = null;
 
 const NAV = [
   ['dashboard','لوحة القيادة','نظرة سريعة على شغل المكتب اليوم'],
@@ -319,7 +320,21 @@ function renderMessages(){
     <button class="btn primary wide" id="openSingleChat" style="font-size:18px;padding:14px">فتح واتساب وإرسال فردي</button>
     <p id="singleStatus" class="muted small"></p>
   </section>
-  <div class="notice"><strong>إرسال جماعي يدوي:</strong> البرنامج ينظّم القائمة والنص والفاصل الزمني، وانت تفتح محادثة واتساب وتضغط إرسال بنفسك. لا يوجد إرسال تلقائي خفي، ولا ضمان بعدم التقييد؛ الأمان يزيد مع الموافقة المسجلة والقوالب الواضحة والإيقاع المنضبط وإلغاء الاشتراك الفوري.</div>
+  <section class="card" style="margin-bottom:16px;border:2px solid #0f766e">
+    <h2>إرسال جماعي سريع</h2>
+    <p class="muted">الصق الأرقام هنا أو حمّل الموافقين من جهات الاتصال، اختر القالب والفاصل الزمني، واضغط تجهيز. بعدها افتح واتساب لكل مستلم واحد واحد واضغط إرسال بنفسك. الحد الأقصى 300 في الموجة.</p>
+    <label>الأرقام (رقم في كل سطر، ويمكن الاسم قبل الرقم)<textarea id="bulkNumbers" placeholder="أحمد 9665xxxxxxxx&#10;محمد 2010xxxxxxxx"></textarea></label>
+    <div class="actions"><button class="btn" id="loadConsentedBulk">تحميل الموافقين من جهات الاتصال (${pool.length})</button></div>
+    <div class="form-grid">
+      <label>القالب<select id="bulkTemplate">${templates.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>
+      <label>الفاصل بين الرسائل<select id="bulkInterval"><option value="30">30 ثانية</option><option value="60" selected>دقيقة</option><option value="120">دقيقتان</option><option value="300">5 دقائق</option></select></label>
+    </div>
+    <label>نص الرسالة<textarea id="bulkBody">${esc(templates[0]?.body||'')}</textarea></label>
+    <label class="check"><input type="checkbox" id="bulkConsent"> الأرقام دي سجلت اهتمامها أو وافقت على التواصل من المكتب</label>
+    <button class="btn primary wide" id="prepareBulk" style="font-size:18px;padding:14px">تجهيز الإرسال الجماعي</button>
+    <p id="bulkStatus" class="muted small"></p>
+  </section>
+  <div class="notice"><strong>إرسال جماعي متقدم بالفلاتر:</strong> البرنامج ينظّم القائمة والنص والفاصل الزمني، وانت تفتح محادثة واتساب وتضغط إرسال بنفسك. لا يوجد إرسال تلقائي خفي، ولا ضمان بعدم التقييد؛ الأمان يزيد مع الموافقة المسجلة والقوالب الواضحة والإيقاع المنضبط وإلغاء الاشتراك الفوري.</div>
   <div class="grid two">
     <section class="card">
       <h2>رقم الإرسال اليدوي</h2>
@@ -387,6 +402,7 @@ function queueHtml(){
   </div>`;
 }
 function selectedInterval(){
+  if(activeInterval) return activeInterval;
   const preset = $('#intervalPreset')?.value || '60';
   if(preset==='custom') return Math.max(5, Number($('#intervalCustom')?.value||60));
   return Number(preset);
@@ -453,6 +469,32 @@ function bindMessages(){
     window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(message),'_blank','noopener');
     $('#singleStatus').textContent='اتفتحت محادثة واتساب، اضغط إرسال هناك.';
   };
+  const bulkTemplate=$('#bulkTemplate');
+  if(bulkTemplate) bulkTemplate.onchange=()=>{const t=data.templates.find(x=>x.id===bulkTemplate.value); if(t) $('#bulkBody').value=t.body||'';};
+  const loadBulk=$('#loadConsentedBulk');
+  if(loadBulk) loadBulk.onclick=()=>{
+    const people=recipientsPool();
+    $('#bulkNumbers').value=people.map(p=>p.name+' '+p.phone).join('\n');
+    $('#bulkConsent').checked=true;
+    $('#bulkStatus').textContent='تم تحميل '+people.length+' موافق.';
+  };
+  const prepareBulk=$('#prepareBulk');
+  if(prepareBulk) prepareBulk.onclick=()=>{
+    if(!$('#bulkConsent').checked){$('#bulkStatus').textContent='علّم على موافقة التواصل أولًا.';return toast('لازم تأكيد موافقة التواصل');}
+    const body=$('#bulkBody').value.trim();
+    if(!body) return toast('اكتب نص الرسالة');
+    let people=rowsFromText($('#bulkNumbers').value);
+    const seen=new Set();
+    people=people.filter(p=>{const k=cleanPhone(p.phone);if(seen.has(k))return false;seen.add(k);return true;});
+    if(!people.length){$('#bulkStatus').textContent='الصق أرقامًا صحيحة بكود الدولة أو حمّل الموافقين.';return toast('لا توجد أرقام صالحة');}
+    if(people.length>300) toast('تم أخذ أول 300 فقط، والباقي لموجة تالية');
+    activeInterval=Number($('#bulkInterval').value||60);
+    queue=people.slice(0,300).map(p=>({name:p.name||'عميل محتمل',phone:p.phone,kind:'جماعي سريع',country:'',specialization:'',sourceId:'',collection:'',message:fillTemplate(body,p),status:'بانتظار'}));
+    queueIndex=0; campaignStartedAt=new Date().toISOString();
+    const box=$('#queueBox'); box.innerHTML=queueHtml(); bindQueueButtons(); box.scrollIntoView({behavior:'smooth'});
+    $('#bulkStatus').textContent='القائمة جاهزة: '+queue.length+' مستلم. افتح واتساب للأول من قائمة الانتظار.';
+    toast('قائمة الإرسال الجماعي جاهزة: '+queue.length);
+  };
   const templateSelect=$('#msgTemplate');
   if(templateSelect) templateSelect.onchange=()=>{
     const t=data.templates.find(x=>x.id===templateSelect.value);
@@ -506,7 +548,7 @@ function bindMessages(){
       sourceId:p.id||'',collection:p.kind==='طالب'?'students':p.kind==='جهة اتصال'?'contacts':'',
       message:fillTemplate(body,p),status:'بانتظار'
     }));
-    queueIndex=0; campaignStartedAt=new Date().toISOString();
+    activeInterval=null; activeInterval=selectedInterval(); queueIndex=0; campaignStartedAt=new Date().toISOString();
     const box=$('#queueBox'); box.innerHTML=queueHtml(); bindQueueButtons();
     toast('قائمة الانتظار جاهزة: '+queue.length+' مستلم');
   };
