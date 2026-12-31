@@ -10,6 +10,8 @@ let countdownTimer = null;
 let countdownLeft = 0;
 let campaignStartedAt = null;
 let activeInterval = null;
+let simpleMode = localStorage.getItem('simpleMode') !== '0';
+const SIMPLE_SECTIONS = ['dashboard','contacts','messages','templates','students','guide'];
 
 const NAV = [
   ['dashboard','لوحة القيادة','نظرة سريعة على شغل المكتب اليوم'],
@@ -260,6 +262,20 @@ const GENERIC = {
 };
 
 function renderDashboard(){
+  if(simpleMode){
+    const consented=[...data.students,...data.contacts].filter(i=>i.consent==='وافق على التواصل').length;
+    return `<section class="card" style="margin-bottom:16px"><h2>ابدأ من هنا</h2>
+      <div class="grid three">
+        <button class="btn primary" data-go="contacts" style="font-size:20px;padding:22px">1. رفع شيت أرقام</button>
+        <button class="btn primary" data-go="messages" style="font-size:20px;padding:22px">2. إرسال فردي</button>
+        <button class="btn primary" data-go="messages" style="font-size:20px;padding:22px">3. إرسال جماعي</button>
+      </div><p class="muted">دي أهم 3 حاجات. باقي الأقسام موجودة في الوضع المتقدم من الزر فوق.</p></section>
+      <div class="grid three">
+        <div class="card"><div class="muted">جهات الاتصال</div><div class="stat">${data.contacts.length}</div></div>
+        <div class="card"><div class="muted">موافقون على التواصل</div><div class="stat">${consented}</div></div>
+        <div class="card"><div class="muted">طلاب القبولات</div><div class="stat">${data.students.length}</div></div>
+      </div>`;
+  }
   const today = new Date().toISOString().slice(0,10);
   const consented = [...data.students,...data.contacts].filter(i=>i.consent==='وافق على التواصل').length;
   const followToday = data.students.filter(i=>i.nextFollow && i.nextFollow<=today && !['مسجل','غير مهتم'].includes(i.stage));
@@ -275,6 +291,11 @@ function renderDashboard(){
     </div>
     <p class="muted">ارفع الأرقام أولًا، بعدين ابعت فردي من أول مركز الرسائل أو جهّز حملة جماعية تحته.</p>
   </section>
+  ${simpleMode?`<div class="grid three">
+    <div class="card"><div class="muted">جهات الاتصال</div><div class="stat">${data.contacts.length}</div></div>
+    <div class="card"><div class="muted">موافقون على التواصل</div><div class="stat">${consented}</div></div>
+    <div class="card"><div class="muted">طلاب القبولات</div><div class="stat">${data.students.length}</div></div>
+  </div>`:''}
   <div class="grid cards">
     <div class="card"><div class="muted">طلاب القبولات</div><div class="stat">${data.students.length}</div><span class="badge">هدف ${goal} (${goalPct}%)</span></div>
     <div class="card"><div class="muted">موافقون على التواصل</div><div class="stat">${consented}</div><span class="muted small">طلاب وجهات اتصال</span></div>
@@ -334,6 +355,8 @@ function renderMessages(){
     <button class="btn primary wide" id="prepareBulk" style="font-size:18px;padding:14px">تجهيز الإرسال الجماعي</button>
     <p id="bulkStatus" class="muted small"></p>
   </section>
+  <section class="card" style="margin-bottom:16px"><h2>قائمة الانتظار</h2><div id="queueBox">${queueHtml()}</div></section>
+  ${simpleMode?'<details class="card"><summary style="cursor:pointer;font-size:18px"><strong>إعدادات متقدمة</strong> <span class="muted">(رقم الإرسال والفلاتر)</span></summary>':''}
   <div class="notice"><strong>إرسال جماعي متقدم بالفلاتر:</strong> البرنامج ينظّم القائمة والنص والفاصل الزمني، وانت تفتح محادثة واتساب وتضغط إرسال بنفسك. لا يوجد إرسال تلقائي خفي، ولا ضمان بعدم التقييد؛ الأمان يزيد مع الموافقة المسجلة والقوالب الواضحة والإيقاع المنضبط وإلغاء الاشتراك الفوري.</div>
   <div class="grid two">
     <section class="card">
@@ -371,11 +394,7 @@ function renderMessages(){
       <p>المؤهلون الآن: <strong id="poolCount">${pool.length}</strong> موافق برقم هاتف. الحد الأقصى للحملة الواحدة 300، والباقي يُرحّل لموجة تالية.</p>
       <button class="btn primary wide" id="buildQueue">تجهيز قائمة الانتظار</button>
     </section>
-    <section class="card">
-      <h2>قائمة الانتظار</h2>
-      <div id="queueBox">${queueHtml()}</div>
-    </section>
-  </div>`;
+  </div>${simpleMode?'</details>':''}`;
 }
 function queueHtml(){
   if(!queue.length) return '<div class="empty">جهّز القائمة من الإعدادات المجاورة، ثم افتح محادثة كل مستلم واحدًا واحدًا.</div>';
@@ -821,6 +840,7 @@ function bindContactsImport(){
 }
 
 function render(){
+  if(simpleMode && !SIMPLE_SECTIONS.includes(section)) section='dashboard';
   const nav=NAV.find(n=>n[0]===section)||NAV[0];
   $('#pageTitle').textContent=nav[1]; $('#pageSubtitle').textContent=nav[2];
   $$('#mainNav .nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.section===section));
@@ -880,7 +900,9 @@ function bindActions(){
   });
 }
 function buildNav(){
-  $('#mainNav').innerHTML=NAV.map(([key,label])=>`<button class="nav-btn" data-section="${key}">${esc(label)}</button>`).join('');
+  const items=simpleMode?NAV.filter(([key])=>SIMPLE_SECTIONS.includes(key)):NAV;
+  $('#mainNav').innerHTML=items.map(([key,label])=>`<button class="nav-btn" data-section="${key}">${esc(label)}</button>`).join('');
+  const modeBtn=$('#modeBtn'); if(modeBtn) modeBtn.textContent=simpleMode?'الوضع البسيط ✓':'الوضع المتقدم';
   $$('#mainNav .nav-btn').forEach(b=>b.onclick=()=>{section=b.dataset.section;render();window.scrollTo(0,0);});
 }
 async function showApp(){
@@ -912,6 +934,12 @@ $('#loginBtn').addEventListener('click', async()=>{
   }catch(e){ $('#loginError').textContent=e.message; }
 });
 $('#loginPassword').addEventListener('keydown',e=>{if(e.key==='Enter')$('#loginBtn').click();});
+$('#modeBtn').addEventListener('click',()=>{
+  simpleMode=!simpleMode;
+  localStorage.setItem('simpleMode',simpleMode?'1':'0');
+  if(simpleMode && !SIMPLE_SECTIONS.includes(section)) section='dashboard';
+  buildNav(); render(); toast(simpleMode?'الوضع البسيط':'الوضع المتقدم');
+});
 $('#logoutBtn').addEventListener('click',async()=>{
   await api('/api/logout',{method:'POST',body:'{}'});
   location.reload();
