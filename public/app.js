@@ -297,7 +297,20 @@ function cleanPhone(phone){ return String(phone||'').replace(/[^\d]/g,''); }
 function renderMessages(){
   const pool = recipientsPool();
   const templates = data.templates.filter(t=>t.active!==false);
-  return `<div class="notice"><strong>إرسال يدوي آمن قدر الإمكان:</strong> البرنامج ينظّم القائمة والنص والفاصل الزمني، وانت تفتح محادثة واتساب وتضغط إرسال بنفسك. لا يوجد إرسال تلقائي خفي، ولا ضمان بعدم التقييد؛ الأمان يزيد مع الموافقة المسجلة والقوالب الواضحة والإيقاع المنضبط وإلغاء الاشتراك الفوري.</div>
+  return `<section class="card" style="margin-bottom:16px;border:2px solid #0f766e">
+    <h2>إرسال فردي سريع</h2>
+    <p class="muted">اكتب رقم المستلم بكود الدولة واسمُه، اختر القالب أو عدّل النص، واضغط الزر الأخضر. هتفتح محادثة واتساب والرسالة جاهزة، وانت تضغط إرسال.</p>
+    <div class="form-grid">
+      <label>رقم المستلم بكود الدولة<input id="singleRecipient" placeholder="9665xxxxxxxx"></label>
+      <label>اسم المستلم<input id="singleName" placeholder="الاسم"></label>
+      <label>أو اختر من الموافقين<select id="singleContact"><option value="">اختيار يدوي</option>${pool.map((person,i)=>`<option value="${i}">${esc(person.name)} — ${esc(person.phone)}</option>`).join('')}</select></label>
+      <label>القالب<select id="singleTemplate">${templates.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>
+    </div>
+    <label>نص الرسالة<textarea id="singleBody">${esc(templates[0]?.body||'')}</textarea></label>
+    <button class="btn primary wide" id="openSingleChat" style="font-size:18px;padding:14px">فتح واتساب وإرسال فردي</button>
+    <p id="singleStatus" class="muted small"></p>
+  </section>
+  <div class="notice"><strong>إرسال جماعي يدوي:</strong> البرنامج ينظّم القائمة والنص والفاصل الزمني، وانت تفتح محادثة واتساب وتضغط إرسال بنفسك. لا يوجد إرسال تلقائي خفي، ولا ضمان بعدم التقييد؛ الأمان يزيد مع الموافقة المسجلة والقوالب الواضحة والإيقاع المنضبط وإلغاء الاشتراك الفوري.</div>
   <div class="grid two">
     <section class="card">
       <h2>رقم الإرسال اليدوي</h2>
@@ -413,6 +426,24 @@ function bindQueueButtons(){
   };
 }
 function bindMessages(){
+  const singleTemplate=$('#singleTemplate');
+  if(singleTemplate) singleTemplate.onchange=()=>{const t=data.templates.find(x=>x.id===singleTemplate.value); if(t) $('#singleBody').value=t.body||'';};
+  const singleContact=$('#singleContact');
+  if(singleContact) singleContact.onchange=()=>{
+    const person=recipientsPool()[Number(singleContact.value)];
+    if(person){$('#singleRecipient').value=person.phone;$('#singleName').value=person.name;}
+  };
+  const openSingle=$('#openSingleChat');
+  if(openSingle) openSingle.onclick=()=>{
+    const phone=cleanPhone($('#singleRecipient').value);
+    const body=$('#singleBody').value.trim();
+    if(phone.length<8||phone.length>15){$('#singleStatus').textContent='اكتب رقم المستلم صحيحًا بكود الدولة، مثال 9665xxxxxxxx';return toast('رقم المستلم غير صحيح');}
+    if(!body){$('#singleStatus').textContent='اكتب نص الرسالة أولًا';return toast('اكتب نص الرسالة');}
+    const person={name:$('#singleName').value.trim()||'عميل محتمل',phone};
+    const message=fillTemplate(body,person);
+    window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(message),'_blank','noopener');
+    $('#singleStatus').textContent='اتفتحت محادثة واتساب، اضغط إرسال هناك.';
+  };
   const templateSelect=$('#msgTemplate');
   if(templateSelect) templateSelect.onchange=()=>{
     const t=data.templates.find(x=>x.id===templateSelect.value);
